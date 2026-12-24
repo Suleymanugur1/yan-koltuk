@@ -132,14 +132,17 @@ dialog::backdrop{background:#000a}
     <div class="pane" id="pChat"><div id="log" aria-live="polite"></div><div class="emo"></div>
       <form class="line" id="chatForm"><input id="msg" aria-label="Mesaj" placeholder="Mesaj yaz" autocomplete="off" maxlength="500"><button>Gönder</button></form></div>
     <div class="pane" id="pWho" hidden><div class="ticket" style="margin-bottom:14px"><span class="link linkT"></span><div class="cut"><span class="countT"></span><span class="row"><button class="shareL" hidden>Gönder</button><button class="copyL">Linki kopyala</button></span></div></div>
-      <div id="who"></div><div id="lockRow"><label class="opt" style="padding-top:14px"><input type="checkbox" id="lock"><div>Girişte onay iste<span>Yeni gelen, sen izin verene kadar bekler.</span></div></label><label class="opt"><input type="checkbox" id="autoPause" checked><div>Biri kopunca filmi durdur<span>Film dosyası paylaşırken kimse sahne kaçırmaz.</span></div></label><button id="newLink" style="margin-top:8px">Oda linkini değiştir</button></div></div>
+      <div id="who"></div><div id="lockRow"><label class="opt" style="padding-top:14px"><input type="checkbox" id="lock" checked><div>Girişte onay iste<span>Yeni gelen, sen izin verene kadar bekler.</span></div></label><label class="opt"><input type="checkbox" id="autoPause" checked><div>Biri kopunca filmi durdur<span>Film dosyası paylaşırken kimse sahne kaçırmaz.</span></div></label><button id="newLink" style="margin-top:8px">Oda linkini değiştir</button></div></div>
     <div class="pane set" id="pSet" hidden>
       <section id="filmSet" hidden><h2>Film</h2><div class="row"><button id="pickSub">Altyazı ekle</button><span class="row" id="subCtl" hidden><button id="subM" aria-label="Altyazıyı yarım saniye öne al">−</button><span id="subOff" class="small">0,0 sn</span><button id="subP" aria-label="Altyazıyı yarım saniye geciktir">+</button></span></div></section>
       <section><h2>Ses</h2><label class="f" id="volRow">Film sesi<input type="range" id="vol" min="0" max="100" value="100"></label><label class="c" id="duckRow"><input type="checkbox" id="duck" checked>Biri konuşunca filmi kıs</label>
         <label class="f">Mikrofon<select id="micSel"><option value="">Varsayılan</option></select></label><label class="f">Kamera<select id="camSel"><option value="">Varsayılan</option></select></label></section>
       <section id="qSet"><h2>Paylaşırken gönderdiğin görüntü</h2><label class="f">En yüksek kalite<select id="quality"><option value="1440,10">1440p, 10 Mbps</option><option value="1080,8">1080p, 8 Mbps</option><option value="1080,5" selected>1080p, 5 Mbps</option><option value="720,2.5">720p, 2,5 Mbps</option><option value="480,1.2">480p, 1,2 Mbps</option></select></label><p class="small dim" style="margin:0">İzleyen her cihaz için ayrı gönderilir. Hat yetmezse çözünürlük kendiliğinden düşer.</p></section>
       <section><h2>Bağlantı</h2><p id="stat" class="small dim" style="white-space:pre-line;margin:0">Henüz kimse bağlı değil.</p>
-        <details><summary>Gelişmiş</summary><div style="display:grid;gap:8px;margin-top:10px"><p class="small dim" style="margin:0">TURN aktarma sunucusu. Yalnız “görüntü ulaşmıyor” uyarısı sürekli çıkıyorsa gerekir. Odayı açanda kayıtlı olması yeter. Bu tarayıcıda saklanır.</p><input id="tUrl" placeholder="turn:sunucu:3478, turns:sunucu:443?transport=tcp" autocomplete="off" aria-label="TURN adresi"><input id="tUser" placeholder="Kullanıcı adı" autocomplete="off" aria-label="TURN kullanıcı adı"><input id="tPass" type="password" placeholder="Parola" autocomplete="off" aria-label="TURN parolası"><button id="tSave">Kaydet ve sayfayı yenile</button></div></details></section>
+        <button id="probeB">Bu ağı dene</button><p id="probeT" class="small" style="margin:0" role="status" hidden></p>
+        <details id="turnBox"><summary>Yedek yol: aktarma sunucusu</summary><div style="display:grid;gap:8px;margin-top:10px"><p class="small dim" style="margin:0">Doğrudan bağlantı kurulamazsa film buradan geçer. Kurulabiliyorsa hiç kullanılmaz. Yalnız odayı açanın girmesi yeter, bilgiler bu tarayıcıda kalır.</p>
+        <label class="f">Metered uygulama adı<input id="mApp" placeholder="ornek.metered.live" autocomplete="off" autocapitalize="off" spellcheck="false"></label><label class="f">Metered API anahtarı<input id="mKey" type="password" autocomplete="off"></label><button id="mSave">Kaydet ve dene</button>
+        <details><summary class="small">Başka bir TURN sunucusu</summary><div style="display:grid;gap:8px;margin-top:10px"><input id="tUrl" placeholder="turn:sunucu:3478, turns:sunucu:443?transport=tcp" autocomplete="off" aria-label="TURN adresi"><input id="tUser" placeholder="Kullanıcı adı" autocomplete="off" aria-label="TURN kullanıcı adı"><input id="tPass" type="password" placeholder="Parola" autocomplete="off" aria-label="TURN parolası"><button id="tSave">Kaydet ve sayfayı yenile</button></div></details></div></details></section>
     </div>
   </aside>
 </main>
@@ -202,9 +205,20 @@ const colorOf=id=>COL[Math.max(0,[...members.keys()].sort().indexOf(id))%COL.len
    0 paylaşım sesi, 1 paylaşım görüntüsü, 2 mikrofon, 3 kamera.
    Hatlar bir kez pazarlık edilir; aç/kapa ve kaynak değişimi yalnız replaceTrack'tir, bağlantı hiç kesilmez. */
 const links=new Map(); let genN=0;
+/* Yedek yol: Metered hesabından TURN bilgisi. Alınamazsa son alınan bilgi, o da yoksa yalnız doğrudan bağlantı kullanılır. */
+let relayIce=[];
+const cleanIce=a=>(Array.isArray(a)?a:[]).map(x=>({urls:[].concat(x.urls||[]).filter(u=>/^(turns?|stun):/.test(u)&&!/:53(\?|$)/.test(u)),username:x.username,credential:x.credential})).filter(x=>x.urls.length&&(x.username&&x.credential||x.urls.every(u=>u.startsWith('stun:'))));
+async function loadRelay(app=store.get('mApp'),key=store.get('mKey')){
+  app=app.trim().replace(/^https?:\/\//,'').replace(/\/.*$/,'').replace(/\.metered\.live$/i,'').toLowerCase();key=key.trim();if(!app||!key){relayIce=[];return false}
+  if(!/^[a-z0-9-]+$/.test(app))throw Error('ad');
+  try{const r=await fetch(`https://${app}.metered.live/api/v1/turn/credentials?apiKey=${encodeURIComponent(key)}`,{signal:AbortSignal.timeout(5000)});if(!r.ok)throw Error(r.status===401||r.status===403?'anahtar':'sunucu');
+    const l=cleanIce(await r.json());if(!l.some(x=>x.username))throw Error('sunucu');relayIce=l;store.set('mIce',JSON.stringify(l));return true}
+  catch(e){try{relayIce=cleanIce(JSON.parse(store.get('mIce','[]')))}catch(x){}throw e}}
+// Ağ ne kadarına izin veriyor: doğrudan (srflx) ve aktarma (relay)
+async function probe(){const s=new Set();let pc;try{pc=new RTCPeerConnection(iceCfg());pc.createDataChannel('x');await new Promise(async(ok,no)=>{setTimeout(ok,7000);pc.onicecandidate=e=>{if(!e.candidate)return ok();s.add(e.candidate.type||(e.candidate.candidate.match(/ typ (\w+)/)||[])[1]);if(s.has('srflx')&&(s.has('relay')||!iceCfg().iceServers.some(x=>x.username&&x.username!=='peerjs')))ok()};try{await pc.setLocalDescription(await pc.createOffer())}catch(e){no(e)}})}catch(e){say(e)}finally{pc&&pc.close()}return{direct:s.has('srflx'),relay:s.has('relay')}}
 const iceCfg=()=>{const d=(window.__PEER_OPTS||{}).config||(window.peerjs&&peerjs.util&&peerjs.util.defaultConfig)||{iceServers:[{urls:'stun:stun.l.google.com:19302'}]};
   const s=[...(d.iceServers||[])],u=store.get('tUrl').split(/[\s,]+/).filter(x=>/^turns?:/.test(x)),n=store.get('tUser'),p=store.get('tPass');
-  if(!window.__PEER_OPTS)s.push({urls:'stun:stun.cloudflare.com:3478'});if(u.length&&n&&p)s.push({urls:u,username:n,credential:p});return{iceServers:s}};
+  if(!window.__PEER_OPTS)s.push({urls:'stun:stun.cloudflare.com:3478'});if(u.length&&n&&p)s.push({urls:u,username:n,credential:p});s.push(...relayIce);return{iceServers:s}};
 // Opus: stereo ve yüksek bit hızı (varsayılan, konuşma için mono). Video: hızlı netleşsin.
 function tune(sdp){return sdp.split(/(?=^m=)/m).map(sec=>{
   if(sec.startsWith('m=audio')){const m=sec.match(/a=rtpmap:(\d+) opus\/48000/i);if(m)sec=sec.replace(new RegExp('a=fmtp:'+m[1]+' ([^\\r\\n]*)'),(l,r)=>`a=fmtp:${m[1]} ${r.replace(/;?(stereo|sprop-stereo|maxaveragebitrate|usedtx)=\d+/g,'')};stereo=1;sprop-stereo=1;maxaveragebitrate=128000`)}
@@ -261,7 +275,8 @@ async function feed(L){if(!L.tx||L.dead)return;const l=[local.fa,local.fv,local.
 const feedAll=()=>links.forEach(feed);
 const quality=L=>L.pq=(L.pq||Promise.resolve()).then(()=>quality1(L)).catch(e=>say(e));
 async function quality1(L){
-  if(L.dead||!L.tx)return;const [h,mb]=$('quality').value.split(',').map(Number),net=share&&share.mode==='net';
+  if(L.dead||!L.tx)return;let [h,mb]=$('quality').value.split(',').map(Number);if(L.relay)mb=Math.min(mb,3); // aktarma kotası çabuk bitmesin
+  const net=share&&share.mode==='net';
   const set=async(s,f)=>{const p=s.getParameters();if(!p.encodings||!p.encodings.length)return;f(p.encodings[0],p);await s.setParameters(p)};
   await set(L.tx[0].sender,e=>{e.priority='high';e.networkPriority='high'});
   const src=local.fv?(vis().videoHeight||local.fv.getSettings().height||h):h;
@@ -310,8 +325,8 @@ async function flow(){
 }
 
 /* ---------- oda: odayı açan kişi merkezdir, mesajları dağıtır ---------- */
-let peer=null,hub=null,hubSeen=0,joinAt=0,fails=0,closing=false,ended='';
-const conns=new Map(),keys=new Map(),okKeys=new Set(),bans=new Set(); // yalnız merkez kullanır
+let blocked=false,peer=null,hub=null,hubSeen=0,joinAt=0,fails=0,closing=false,ended='';
+const conns=new Map(),keys=new Map(),okKeys=new Set(JSON.parse(sess.get('ok')||'[]')),bans=new Set(); // yalnız merkez kullanır
 const put=(c,m)=>{if(c&&c.open)try{c.send(m)}catch(e){say(e)}};
 function send(to,m){
   if(to===me.id)return on(me.id,m);
@@ -363,12 +378,12 @@ function hello(conn,d){
   admit(conn);
 }
 function admit(conn){
-  if(!conn.open||conn.mid)return;okKeys.add(conn.key);
+  if(!conn.open||conn.mid)return;okKeys.add(conn.key);sess.set('ok',JSON.stringify([...okKeys].slice(-40)));
   let id=keys.get(conn.key);if(!id){id='g'+rnd(5);keys.set(conn.key,id)}
   const old=conns.get(id),fresh=!members.has(id);if(old&&old!==conn){old.mid=null;old.close()}
   conn.mid=id;conns.set(id,conn);const m=members.get(id)||{id};m.name=conn.name;m.left=0;members.set(id,m);
   put(conn,{t:'welcome',id,epoch,fresh,list:pub(),presenter,share,film:isMine()?filmState():film});
-  if(fresh)note(`${m.name} katıldı.`,true);roster();renderAsk();
+  if(fresh){note(`${m.name} katıldı.`,true);if($('room').classList.contains('full')||tab!=='pChat')toast(`${m.name} katıldı.`)}roster();renderAsk();
 }
 function away(conn){asks.delete(conn);renderAsk();const id=conn.mid;if(!id||conns.get(id)!==conn)return;conns.delete(id);const m=members.get(id);if(m)m.left=Date.now()}
 function remove(id,why){const m=members.get(id);if(!m)return;const c=conns.get(id);if(c){if(why)put(c,{t:'end',why});c.mid=null;conns.delete(id);setTimeout(()=>{try{c.close()}catch(e){}},500)}
@@ -392,7 +407,7 @@ const myKey=()=>{let k=sess.get('key');if(!k){k=rnd(24);sess.set('key',k)}return
 function guestTick(){
   if(ended||closing)return;
   if(hub){if(Date.now()-hubSeen>11000){hub=null;connect()}else put(hub,{t:'ping'})}
-  else if(Date.now()-joinAt>9000){if(++fails>=3)hubState('Odaya bağlanılamıyor. Oda açıksa mobil veri yerine Wi-Fi dene ya da tersini.');connect()}
+  else if(Date.now()-joinAt>9000){if(++fails===2)probe().then(p=>{if(!hub&&!p.direct&&!p.relay){blocked=true;hubState('Bu ağ görüntülü bağlantıya izin vermiyor. Başka bir Wi-Fi ya da mobil veri dene, VPN açıksa kapat.')}});if(fails>=3&&!blocked)hubState('Odaya bağlanılamıyor. Oda açıksa mobil veri yerine Wi-Fi dene ya da tersini.');connect()}
 }
 function guestData(d){
   if(!d||typeof d!=='object')return;
@@ -400,7 +415,7 @@ function guestData(d){
   if(d.t==='wait')return hubState('Odayı açan kişinin onayı bekleniyor.');
   if(d.t==='end'){ended=str(d.why,120);links.forEach((_,id)=>closeLink(id));hub=null;presenter=null;share=null;return renderStage()}
   if(d.t==='welcome'){
-    fails=0;hubState('');const reset=d.fresh||d.epoch!==epoch;epoch=d.epoch;me.id=d.id;
+    fails=0;blocked=false;hubState('');const reset=d.fresh||d.epoch!==epoch;epoch=d.epoch;me.id=d.id;
     if(reset)links.forEach((_,id)=>closeLink(id));setMembers(d.list);
     members.forEach(m=>{if(m.id!==me.id){const L=links.get(m.id);if(!L||L.pc.connectionState!=='connected')makeLink(m.id,true,newGen())}});
     onPresent(d.presenter,d.share);if(d.film&&!isMine())onFilm(d.film);
@@ -569,7 +584,7 @@ function renderWho(){
   const n=members.size;$$('.countT').forEach(e=>e.textContent=n>1?`${n} kişi odada`:'Henüz kimse yok');
   $('who').replaceChildren(...[...members.values()].map(m=>{const d=document.createElement('div');d.className='who';const a=document.createElement('div');a.className='av';a.dataset.id=m.id;a.style.background=colorOf(m.id);a.textContent=(m.name||'?')[0].toLocaleUpperCase('tr');const s=document.createElement('div');s.className='n';s.textContent=m.name+(m.id===me.id?' (sen)':m.id==='h'?' (oda sahibi)':'');
     const i=document.createElement('span');i.innerHTML=icon('mic');i.className=m.mic?'':'off dim';i.title=m.mic?'Mikrofonu açık':'Mikrofonu kapalı';d.append(a,s,i);
-    if(isHost&&m.id!==me.id){const k=document.createElement('button');k.textContent='Çıkar';k.onclick=()=>{if(confirm(m.name+' odadan çıkarılsın mı?')){const c=conns.get(m.id);if(c)bans.add(c.key);else keys.forEach((id,key)=>{if(id===m.id)bans.add(key)});remove(m.id,'Oda sahibi seni odadan çıkardı.');if(!$('lock').checked){$('lock').checked=true;toast('Yeni gelenler artık senin onayınla girecek.')}}};d.append(k)}return d}));
+    if(isHost&&m.id!==me.id){const k=document.createElement('button');k.textContent='Çıkar';k.onclick=()=>{if(confirm(m.name+' odadan çıkarılsın mı?')){const c=conns.get(m.id);if(c)bans.add(c.key);else keys.forEach((id,key)=>{if(id===m.id)bans.add(key)});okKeys.clear();sess.set('ok',null);members.forEach(x=>keys.forEach((id,key)=>{if(id===x.id&&x.id!==m.id)okKeys.add(key)}));remove(m.id,'Oda sahibi seni odadan çıkardı.');if(!$('lock').checked){$('lock').checked=true;toast('Yeni gelenler artık senin onayınla girecek.')}}};d.append(k)}return d}));
   $('lockRow').hidden=!isHost;renderStage();
 }
 function renderCams(){
@@ -595,6 +610,7 @@ setInterval(()=>{if(!inRoom)return;let any=false;links.forEach(L=>{if(!L.tx)retu
 /* bağlantı bilgisi */
 async function stats(){const out=[];for(const L of links.values()){const n=nameOf(L.id),r=await L.pc.getStats().catch(()=>null);if(!r)continue;if(L.pc.connectionState!=='connected'){out.push(`${n}: bağlanıyor`);continue}
     let o,w,relay=false,rt;const vm=L.tx&&L.tx[1].mid;r.forEach(s=>{if(s.type==='outbound-rtp'&&s.mid===vm)o=s;if(s.type==='inbound-rtp'&&s.mid===vm)w=s;if(s.type==='transport'&&s.selectedCandidatePairId){const p=r.get(s.selectedCandidatePairId);rt=p&&p.currentRoundTripTime;relay=[p&&r.get(p.localCandidateId),p&&r.get(p.remoteCandidateId)].some(c=>c&&c.candidateType==='relay')}});
+    if(L.relay!==relay){L.relay=relay;quality(L)}
     const x=isMine()?o:presenter===L.id?w:null,b=x?(isMine()?x.bytesSent:x.bytesReceived):0;let t=n+': '+(relay?'aktarma sunucusuyla':'doğrudan bağlı')+(rt?`, ${Math.round(rt*1000)} ms`:'');
     if(x&&L.ps&&x.timestamp>L.ps[1]&&L.ps[2]===x.id)t+=`\n${x.frameHeight||'–'}p, ${Math.round(x.framesPerSecond||0)} kare/sn, ${((b-L.ps[0])*8/(x.timestamp-L.ps[1])/1000).toFixed(1).replace('.',',')} Mbps`;
     if(isMine()&&o&&local.fv){const q=o.qualityLimitationReason;L.lim=q==='bandwidth'||q==='cpu'?(L.lim||0)+1:0;if(L.lim)t+=q==='cpu'?'\nİşlemci yetişmiyor, kaliteyi düşür.':'\nYükleme hızın yetmiyor, çözünürlük düşürüldü.'}
@@ -605,7 +621,7 @@ function boot(){
   $$('[data-i]').forEach(e=>e.outerHTML=icon(e.dataset.i));$('cPip').innerHTML=icon('pip');$('cDraw').innerHTML=icon('pen');$('cChat').innerHTML=icon('chat');
   for(let i=0;i<MAX-1;i++){const a=new Audio();a.autoplay=true;$('voices').append(a)}
   $$('.emo').forEach(E=>E.append(...['❤️','😂','😮','😢','👏'].map(x=>{const b=document.createElement('button');b.textContent=x;b.setAttribute('aria-label','Tepki '+x);b.onclick=()=>{fly(x);send('*',{t:'react',x})};return b})));
-  $('name').value=store.get('name');$('quality').value=store.get('quality','1080,5')||'1080,5';if(!$('quality').value)$('quality').value='1080,5';['tUrl','tUser','tPass'].forEach(k=>$(k).value=store.get(k));
+  $('name').value=store.get('name');$('lock').checked=store.get('lock','1')==='1';$('lock').onchange=()=>store.set('lock',$('lock').checked?'1':'0');$('quality').value=store.get('quality','1080,5')||'1080,5';if(!$('quality').value)$('quality').value='1080,5';['tUrl','tUser','tPass','mApp','mKey'].forEach(k=>$(k).value=store.get(k));
   code=parseCode(location.hash);const back=!!code&&store.get('room')===code;
   $('enter').textContent=back?'Odamı aç':code?'Katıl':'Oda aç';$('joinBox').hidden=!!code;
   $('lobbyText').textContent=back?'Bu senin odan, linki aynı. Açınca filmi yeniden seç, kaldığı yerden sürer.':code?'Bir odaya davet edildin. Katılınca paylaşılan filmi ya da ekranı burada görürsün.':'Filmini ya da ekranını uzaktakilerle aynı anda izle. Onlar yalnız linke dokunur, bir şey yüklemez.';
@@ -619,6 +635,7 @@ async function enter(host){if(inRoom)return;
   // iOS: ses izni yalnız dokunuş anında çağrılan play() ile alınır
   v.srcObject=new MediaStream();v.play().catch(()=>{});$$('#voices audio').forEach(a=>{a.srcObject=new MediaStream();a.play().catch(()=>{})});
   if(host)try{code=await loadIdent()}catch(e){await newIdent();code=await loadIdent()}
+  if(host)await loadRelay().catch(e=>{say('aktarma: '+e.message);toast('Yedek yol bilgisi alınamadı. Doğrudan bağlantı yine çalışır.',6000)});
   history.replaceState(null,'','#'+code);const link=location.href.split('#')[0]+'#'+code;$$('.linkT').forEach(e=>e.textContent=link);if(navigator.share)$$('.shareL').forEach(e=>e.hidden=false);
   wake();showTab('pChat');host?openRoom():joinRoom();renderWho();renderStage();
   if(!hasBuf&&!host)log('','Film takılırsa bu cihazı güncelle (iPad ve iPhone için sürüm 27 ve üstü). Eski sürümde akışı pürüzsüz tutan ara bellek yok.','sys');
@@ -657,6 +674,12 @@ if(document.pictureInPictureEnabled)$('cPip').hidden=false;$('cPip').onclick=()=
 $('stage').addEventListener('click',e=>{if(e.target.closest('button,input,#wait,#quick,.cam')||drawing)return;if(e.detail===2)return toggleFull();if(!$('quick').hidden)return quick(false);$('stage').classList.contains('quiet')?poke():presenter&&!(share.kind==='file'&&film.paused)&&matchMedia('(pointer:coarse)').matches&&$('stage').classList.add('quiet')});
 $('stage').addEventListener('pointermove',e=>{if(e.pointerType==='mouse')poke()});$('stage').addEventListener('focusin',poke);
 v.addEventListener('resize',renderStage);[v,F].forEach(e=>e.addEventListener('resize',()=>{if(mine)links.forEach(quality)}));
+const showProbe=async pre=>{const t=$('probeT');t.hidden=false;t.textContent='Deneniyor, birkaç saniye sürer.';$('probeB').disabled=$('mSave').disabled=true;const p=await probe();$('probeB').disabled=$('mSave').disabled=false;
+  t.textContent=(pre||'')+(p.direct?'Doğrudan bağlantı: ağın izin veriyor.':'Doğrudan bağlantı: bu ağ izin vermiyor.')+(relayIce.length?(p.relay?' Yedek yol: çalışıyor.':' Yedek yol: ulaşılamadı.'):p.direct?'':' Yedek yol kurman gerekir.');return p};
+$('probeB').onclick=()=>showProbe();
+$('mSave').onclick=async()=>{const t=$('probeT');t.hidden=false;t.textContent='Deneniyor.';const a=$('mApp').value,k=$('mKey').value;
+  try{const y=await loadRelay(a,k);store.set('mApp',a.trim());store.set('mKey',k.trim());if(!y){store.set('mIce','[]');return t.textContent='Yedek yol kapatıldı.'}await showProbe();t.textContent+=' Yeni bağlananlarda geçerli olur, odada biri varsa sayfayı yenile.'}
+  catch(e){t.textContent=e.message==='anahtar'?'API anahtarı kabul edilmedi. Doğru kopyaladığını denetle.':e.message==='ad'?'Uygulama adı hatalı. Örnek: ornek.metered.live':'Metered’a ulaşılamadı. Uygulama adını ve internetini denetle.'}};
 $('tSave').onclick=()=>{const u=$('tUrl').value.trim();if(u&&(!u.split(/[\s,]+/).every(x=>/^turns?:[^\s:]+/.test(x))||!$('tUser').value.trim()||!$('tPass').value.trim()))return toast('Adres turn: ya da turns: ile başlamalı, kullanıcı adı ve parola da dolu olmalı.');['tUrl','tUser','tPass'].forEach(k=>store.set(k,$(k).value.trim()));location.reload()};
 document.addEventListener('keydown',e=>{if(!inRoom||e.ctrlKey||e.metaKey||e.altKey||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||$('shareD').open)return;const k=e.key.toLowerCase(),f=share&&share.kind==='file';
   if(k==='m')toggleDev('mic',!me.mic);else if(k==='f'&&presenter)toggleFull();else if(f&&k===' '&&e.target.tagName!=='BUTTON'){e.preventDefault();ctl('toggle')}else if(f&&k==='arrowleft')ctl('jump',-10);else if(f&&k==='arrowright')ctl('jump',10)});
