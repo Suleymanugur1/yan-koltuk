@@ -137,7 +137,7 @@ dialog::backdrop{background:#000a}
       <section id="filmSet" hidden><h2>Film</h2><div class="row"><button id="pickSub">Altyazı ekle</button><span class="row" id="subCtl" hidden><button id="subM" aria-label="Altyazıyı yarım saniye öne al">−</button><span id="subOff" class="small">0,0 sn</span><button id="subP" aria-label="Altyazıyı yarım saniye geciktir">+</button></span></div></section>
       <section><h2>Ses</h2><label class="f" id="volRow">Film sesi<input type="range" id="vol" min="0" max="100" value="100"></label><label class="c" id="duckRow"><input type="checkbox" id="duck" checked>Biri konuşunca filmi kıs</label>
         <label class="f">Mikrofon<select id="micSel"><option value="">Varsayılan</option></select></label><label class="f">Kamera<select id="camSel"><option value="">Varsayılan</option></select></label></section>
-      <section id="qSet"><h2>Paylaşırken gönderdiğin görüntü</h2><label class="f">En yüksek kalite<select id="quality"><option value="1440,10">1440p, 10 Mbps</option><option value="1080,8">1080p, 8 Mbps</option><option value="1080,5" selected>1080p, 5 Mbps</option><option value="720,2.5">720p, 2,5 Mbps</option><option value="480,1.2">480p, 1,2 Mbps</option></select></label><p class="small dim" style="margin:0">İzleyen her cihaz için ayrı gönderilir. Hat yetmezse çözünürlük kendiliğinden düşer.</p></section>
+      <section id="qSet"><h2>Paylaşırken gönderdiğin görüntü</h2><label class="f">En yüksek kalite<select id="quality"><option value="1440,16">1440p, en çok 16 Mbps</option><option value="1080,12">1080p, en çok 12 Mbps</option><option value="1080,8" selected>1080p, en çok 8 Mbps</option><option value="1080,5">1080p, en çok 5 Mbps</option><option value="720,2.5">720p, 2,5 Mbps</option><option value="480,1.2">480p, 1,2 Mbps</option></select></label><p class="small dim" style="margin:0">İzleyen her cihaz için ayrı gönderilir. Hat yetmezse çözünürlük kendiliğinden düşer.</p></section>
       <section><h2>Bağlantı</h2><p id="stat" class="small dim" style="white-space:pre-line;margin:0">Henüz kimse bağlı değil.</p>
         <button id="probeB">Bu ağı dene</button><p id="probeT" class="small" style="margin:0" role="status" hidden></p>
         <details id="turnBox"><summary>Yedek yol: aktarma sunucusu</summary><div style="display:grid;gap:8px;margin-top:10px"><p class="small dim" style="margin:0">Doğrudan bağlantı kurulamazsa film buradan geçer. Kurulabiliyorsa hiç kullanılmaz. Yalnız odayı açanın girmesi yeter, bilgiler bu tarayıcıda kalır.</p>
@@ -150,7 +150,7 @@ dialog::backdrop{background:#000a}
 <dialog id="shareD"><h2 id="shareT"></h2>
   <button id="stopShare" class="main" hidden>Paylaşımı durdur</button>
   <div class="pick"><button id="pickFile"><i data-i="film"></i><div><b>Film dosyası</b><span>Bilgisayarındaki video. Herkes durdurup sarabilir, altyazı eklenir.</span></div></button>
-  <button data-mode="film"><i data-i="tab"></i><div><b>Sitedeki film</b><span>Açılan pencerede filmin sekmesini seç ve ses anahtarını aç.</span></div></button>
+  <button data-mode="film"><i data-i="tab"></i><div><b>Sitedeki film</b><span>Filmin sekmesini seç, ses anahtarını aç. Sonra o sekmede filmi tam ekran yap, görüntü netleşir.</span></div></button>
   <button data-mode="net"><i data-i="screen"></i><div><b>Ekran ya da pencere</b><span>Belge, fotoğraf, program göstermek için. Yazılar net, gecikme en az.</span></div></button></div>
   <p id="shareWarn" class="warn" hidden></p><div class="row" style="justify-content:flex-end;margin-top:14px"><button id="closeD">Kapat</button></div></dialog>
 <input type="file" id="file" accept="video/*,.mkv,.mp4,.webm,.mov,.m4v" hidden><input type="file" id="subFile" accept=".srt,.vtt" hidden>
@@ -223,13 +223,15 @@ const iceCfg=()=>{const d=(window.__PEER_OPTS||{}).config||(window.peerjs&&peerj
 function tune(sdp){return sdp.split(/(?=^m=)/m).map(sec=>{
   if(sec.startsWith('m=audio')){const m=sec.match(/a=rtpmap:(\d+) opus\/48000/i);if(m)sec=sec.replace(new RegExp('a=fmtp:'+m[1]+' ([^\\r\\n]*)'),(l,r)=>`a=fmtp:${m[1]} ${r.replace(/;?(stereo|sprop-stereo|maxaveragebitrate|usedtx)=\d+/g,'')};stereo=1;sprop-stereo=1;maxaveragebitrate=128000`)}
   return sec}).join('')}
-const boost=sdp=>sdp.split(/(?=^m=)/m).map(s=>s.startsWith('m=video')?s.replace(/(a=fmtp:\d+ (?!apt=)[^\r\n]*)/g,'$1;x-google-start-bitrate=2000'):s).join('');
+// Tarayıcının hız tahmini anlık bir takılmada dibe vurup görüntüyü 160p'ye indirebiliyor: altına inilmeyecek bir taban ver
+const minK=()=>Math.round(Math.min(1800,+$('quality').value.split(',')[1]*400));
+const boost=(sdp,start)=>sdp.split(/(?=^m=)/m).map(s=>s.startsWith('m=video')?s.replace(/(a=fmtp:\d+ (?!apt=)[^\r\n]*)/g,`$1;x-google-start-bitrate=${start||Math.max(1500,minK()*2)};x-google-min-bitrate=${minK()}`):s).join('');
 function prefer(L){ // H.264: tabletlerde donanımla çözülür. RED: ses yedekli gider.
   const f=(t,k,re)=>{try{const c=RTCRtpReceiver.getCapabilities(k).codecs,a=c.filter(x=>re.test(x.mimeType));if(a.length)t.setCodecPreferences([...a,...c.filter(x=>!re.test(x.mimeType))])}catch(e){}};
   f(L.tx[0],'audio',/\/red$/i);f(L.tx[1],'video',/h264/i);f(L.tx[3],'video',/h264/i)}
 function closeLink(id){const L=links.get(id);if(!L)return;links.delete(id);L.dead=true;clearTimeout(L.t);L.pc.close();if(L.au){L.au.srcObject=null;L.au.dataset.used=''}if(L.cv)L.cv.srcObject=null}
 function makeLink(id,init,n){
-  closeLink(id);const pc=new RTCPeerConnection(iceCfg()),L={id,init,n,pc,tx:null,q:Promise.resolve(),born:Date.now(),pend:[]};links.set(id,L);
+  closeLink(id);const pc=new RTCPeerConnection(iceCfg()),L={id,init,n,pc,dn:0,up:0,tx:null,q:Promise.resolve(),born:Date.now(),pend:[]};links.set(id,L);
   L.au=$$('#voices audio').find(a=>!a.dataset.used);if(L.au)L.au.dataset.used='1';
   L.dc=pc.createDataChannel('yk',{negotiated:true,id:1});L.dc.onmessage=e=>{try{const m=JSON.parse(e.data);if(m&&typeof m==='object'&&members.has(id))on(id,m)}catch(x){}};
   pc.onicecandidate=e=>{if(e.candidate)send(id,{t:'sig',n:L.n,c:e.candidate.toJSON()})};
@@ -279,10 +281,37 @@ async function quality1(L){
   const net=share&&share.mode==='net';
   const set=async(s,f)=>{const p=s.getParameters();if(!p.encodings||!p.encodings.length)return;f(p.encodings[0],p);await s.setParameters(p)};
   await set(L.tx[0].sender,e=>{e.priority='high';e.networkPriority='high'});
-  const src=local.fv?(vis().videoHeight||local.fv.getSettings().height||h):h;
-  await set(L.tx[1].sender,(e,p)=>{e.maxBitrate=mb*1e6;e.scaleResolutionDownBy=Math.max(1,src/h);p.degradationPreference=net?'maintain-resolution':'maintain-framerate'});
+  const src=local.fv?(vis().videoHeight||local.fv.getSettings().height||h):h;L.src=src;if(!net)h=Math.min(h,L.cap||h);
+  await set(L.tx[1].sender,(e,p)=>{e.maxBitrate=mb*1e6;e.scaleResolutionDownBy=Math.max(1,src/h);p.degradationPreference='maintain-resolution'});
   await set(L.tx[2].sender,e=>{e.maxBitrate=48000;e.priority='high';e.networkPriority='high'});
   await set(L.tx[3].sender,e=>{e.maxBitrate=350000;e.priority='low'});
+}
+/* Hız tahmini dibe vurduysa tarayıcı saniyede ancak %8 toparlanır; bu yarım dakikalık bulanıklık demek.
+   Karşı tarafa hiç haber vermeden, aynı bağlantının ayarını yeni bir başlangıç hızıyla yeniden uygulayıp tahmini ayağa kaldırırız. */
+function kick(L,kbps){L.q=L.q.then(async()=>{
+  const pc=L.pc;if(L.dead||pc.signalingState!=='stable'||pc.connectionState!=='connected'||!pc.remoteDescription)return;
+  const role=(pc.currentLocalDescription.sdp.match(/a=setup:(active|passive)/)||pc.currentRemoteDescription.sdp.match(/a=setup:(active|passive)/)||[])[1];if(!role)return;
+  const mineActive=/a=setup:(active|passive)/.test(pc.currentLocalDescription.sdp)?role==='active':role==='passive';
+  const rem=pc.currentRemoteDescription.sdp.replace(/;x-google-(start|min)-bitrate=\d+/g,'').replace(/a=setup:\w+/g,'a=setup:'+(mineActive?'passive':'active'));
+  await setLocal(pc,await pc.createOffer());
+  try{await pc.setRemoteDescription({type:'answer',sdp:boost(rem,Math.round(kbps))})}catch(e){say(e);await pc.setLocalDescription({type:'rollback'}).catch(()=>{})}
+  quality(L)}).catch(e=>say(e))}
+/* En iyi görülen hızın çok altına düşüldüyse canlandır; işe yaramazsa (hat gerçekten yavaşsa) araları açarak dene. */
+function revive(L,av){
+  const t=Date.now();if(!share||!av)return;const need=Math.min(4,+$('quality').value.split(',')[1]*.6);
+  if(av>=need){L.low=0;L.good=t;if(L.wait>6000&&t-(L.kt||0)>20000)L.wait=6000;return}
+  L.low=L.low||t;L.wait=L.wait||6000;
+  if(t-L.low>2000&&t-(L.kt||0)>L.wait){L.kt=t;L.wait=Math.min(120000,L.wait*2);kick(L,need*1000+(L.kn=(L.kn||0)+1))}
+}
+/* Çözünürlüğe tarayıcı değil biz karar veririz: hattın gerçekten uzun süre yetmediği görülünce bir basamak inilir, 480p'nin altına hiç inilmez. */
+const STEPS=[[1440,5],[1080,2.8],[720,1.6],[540,1],[480,0]];
+function ladder(L,avail,sent){
+  if(!share||share.mode==='net'||!L.src||!avail)return;const top=Math.min(+$('quality').value.split(',')[0],Math.max(480,L.src));
+  L.av=L.av?L.av*.6+avail*.4:avail;const want=(STEPS.find(([h,m])=>h<=Math.max(480,top)&&L.av>=m)||[480])[0],cur=Math.min(L.cap||1440,Math.max(top,480));
+  const goal=want>=(STEPS.find(([h])=>h<=top)||[480])[0]?1440:want,now=L.cap||1440;
+  if(goal<now){L.up=0;if(++L.dn>=3||L.dn!==L.dn){L.dn=0;L.cap=now===1440?(STEPS.find(([h])=>h<Math.max(481,top))||[480])[0]:(STEPS.find(([h])=>h<now)||[480])[0];quality(L)}}
+  else if(goal>now){L.dn=0;L.up=(L.up||0)+1;if(L.up>=2){L.up=0;const i=STEPS.findIndex(([h])=>h===now);L.cap=i>0&&STEPS[i-1][0]<top?STEPS[i-1][0]:1440;quality(L)}}
+  else L.up=L.dn=0;
 }
 // Karşıdan gelen hatları ekrana ve hoparlöre bağla
 function attach(L){if(L.dead||!L.tx)return;const mt=L.tx[2].receiver.track;if(L.au&&L.au.dataset.tid!==L.n){L.au.dataset.tid=L.n;L.au.srcObject=new MediaStream([mt]);L.au.play().catch(()=>{})}renderCams();renderStage()}
@@ -609,11 +638,12 @@ setInterval(()=>{if(!inRoom)return;let any=false;links.forEach(L=>{if(!L.tx)retu
   if(any)talkAt=Date.now();if(volOk){const g=$('duck').checked&&Date.now()-talkAt<900?.35:1;gain+=(g-gain)*(g<gain?.6:.25);const x=Math.min(1,Math.max(0,$('vol').value/100*gain));v.volume=x;if(mon)mon.gain.value=x}},150);
 /* bağlantı bilgisi */
 async function stats(){const out=[];for(const L of links.values()){const n=nameOf(L.id),r=await L.pc.getStats().catch(()=>null);if(!r)continue;if(L.pc.connectionState!=='connected'){out.push(`${n}: bağlanıyor`);continue}
-    let o,w,relay=false,rt;const vm=L.tx&&L.tx[1].mid;r.forEach(s=>{if(s.type==='outbound-rtp'&&s.mid===vm)o=s;if(s.type==='inbound-rtp'&&s.mid===vm)w=s;if(s.type==='transport'&&s.selectedCandidatePairId){const p=r.get(s.selectedCandidatePairId);rt=p&&p.currentRoundTripTime;relay=[p&&r.get(p.localCandidateId),p&&r.get(p.remoteCandidateId)].some(c=>c&&c.candidateType==='relay')}});
+    let o,w,relay=false,rt,av=0;const vm=L.tx&&L.tx[1].mid;r.forEach(s=>{if(s.type==='outbound-rtp'&&s.mid===vm)o=s;if(s.type==='inbound-rtp'&&s.mid===vm)w=s;if(s.type==='transport'&&s.selectedCandidatePairId){const p=r.get(s.selectedCandidatePairId);rt=p&&p.currentRoundTripTime;av=p&&p.availableOutgoingBitrate/1e6||0;relay=[p&&r.get(p.localCandidateId),p&&r.get(p.remoteCandidateId)].some(c=>c&&c.candidateType==='relay')}});
     if(L.relay!==relay){L.relay=relay;quality(L)}
     const x=isMine()?o:presenter===L.id?w:null,b=x?(isMine()?x.bytesSent:x.bytesReceived):0;let t=n+': '+(relay?'aktarma sunucusuyla':'doğrudan bağlı')+(rt?`, ${Math.round(rt*1000)} ms`:'');
     if(x&&L.ps&&x.timestamp>L.ps[1]&&L.ps[2]===x.id)t+=`\n${x.frameHeight||'–'}p, ${Math.round(x.framesPerSecond||0)} kare/sn, ${((b-L.ps[0])*8/(x.timestamp-L.ps[1])/1000).toFixed(1).replace('.',',')} Mbps`;
-    if(isMine()&&o&&local.fv){const q=o.qualityLimitationReason;L.lim=q==='bandwidth'||q==='cpu'?(L.lim||0)+1:0;if(L.lim)t+=q==='cpu'?'\nİşlemci yetişmiyor, kaliteyi düşür.':'\nYükleme hızın yetmiyor, çözünürlük düşürüldü.'}
+    if(isMine()&&o&&local.fv){ladder(L,av);const cpu=o.qualityLimitationReason==='cpu',low=(L.cap||1440)<Math.min(L.src||0,+$('quality').value.split(',')[0]);L.lim=cpu?(L.lim||0)+1:0;
+      if(low)t+=`\nBu cihaza giden hat şu an yaklaşık ${av.toFixed(1).replace('.',',')} Mbps, çözünürlük geçici düşürüldü.`;else if(L.lim>2)t+='\nİşlemci yetişmiyor, kaliteyi bir basamak düşür.';if(local.fv&&share&&share.kind==='screen'&&share.mode==='film'&&L.src<1000)t+='\nPaylaşılan sekme '+L.src+'p. Filmi o sekmede tam ekran yaparsan görüntü netleşir.'}
     if(x)L.ps=[b,x.timestamp,x.id];out.push(t)}
   $('stat').textContent=out.join('\n\n')||'Henüz kimse bağlı değil.'}
 /* giriş ve olaylar */
@@ -621,7 +651,7 @@ function boot(){
   $$('[data-i]').forEach(e=>e.outerHTML=icon(e.dataset.i));$('cPip').innerHTML=icon('pip');$('cDraw').innerHTML=icon('pen');$('cChat').innerHTML=icon('chat');
   for(let i=0;i<MAX-1;i++){const a=new Audio();a.autoplay=true;$('voices').append(a)}
   $$('.emo').forEach(E=>E.append(...['❤️','😂','😮','😢','👏'].map(x=>{const b=document.createElement('button');b.textContent=x;b.setAttribute('aria-label','Tepki '+x);b.onclick=()=>{fly(x);send('*',{t:'react',x})};return b})));
-  $('name').value=store.get('name');$('lock').checked=store.get('lock','1')==='1';$('lock').onchange=()=>store.set('lock',$('lock').checked?'1':'0');$('quality').value=store.get('quality','1080,5')||'1080,5';if(!$('quality').value)$('quality').value='1080,5';['tUrl','tUser','tPass','mApp','mKey'].forEach(k=>$(k).value=store.get(k));
+  $('name').value=store.get('name');$('lock').checked=store.get('lock','1')==='1';$('lock').onchange=()=>store.set('lock',$('lock').checked?'1':'0');$('quality').value=store.get('quality2','1080,8')||'1080,8';if(!$('quality').value)$('quality').value='1080,8';['tUrl','tUser','tPass','mApp','mKey'].forEach(k=>$(k).value=store.get(k));
   code=parseCode(location.hash);const back=!!code&&store.get('room')===code;
   $('enter').textContent=back?'Odamı aç':code?'Katıl':'Oda aç';$('joinBox').hidden=!!code;
   $('lobbyText').textContent=back?'Bu senin odan, linki aynı. Açınca filmi yeniden seç, kaldığı yerden sürer.':code?'Bir odaya davet edildin. Katılınca paylaşılan filmi ya da ekranı burada görürsün.':'Filmini ya da ekranını uzaktakilerle aynı anda izle. Onlar yalnız linke dokunur, bir şey yüklemez.';
@@ -639,7 +669,7 @@ async function enter(host){if(inRoom)return;
   history.replaceState(null,'','#'+code);const link=location.href.split('#')[0]+'#'+code;$$('.linkT').forEach(e=>e.textContent=link);if(navigator.share)$$('.shareL').forEach(e=>e.hidden=false);
   wake();showTab('pChat');host?openRoom():joinRoom();renderWho();renderStage();
   if(!hasBuf&&!host)log('','Film takılırsa bu cihazı güncelle (iPad ve iPhone için sürüm 27 ve üstü). Eski sürümde akışı pürüzsüz tutan ara bellek yok.','sys');
-  setInterval(()=>{flow().catch(()=>{});stats().catch(()=>{});pushFilm0()},2500);setInterval(()=>syncTick().catch(()=>{}),400);setInterval(watch,2500);setInterval(()=>{subTick();chip();if(!film.paused)pushFilm0()},1000);
+  setInterval(()=>{flow().catch(()=>{});stats().catch(()=>{});pushFilm0()},2500);setInterval(()=>syncTick().catch(()=>{}),400);setInterval(()=>{if(isMine()&&local.fv)links.forEach(async L=>{if(L.pc.connectionState!=='connected')return;let a=0;(await L.pc.getStats()).forEach(s=>{if(s.type==='candidate-pair'&&s.nominated&&s.state==='succeeded')a=Math.max(a,(s.availableOutgoingBitrate||0)/1e6)});revive(L,a)})},1000);setInterval(watch,2500);setInterval(()=>{subTick();chip();if(!film.paused)pushFilm0()},1000);
 }
 const pushFilm0=()=>{if(mine&&mine.kind==='file'){pushFilm();savePos()}};
 let lock=null;async function wake(){try{if(!lock||lock.released)lock=await navigator.wakeLock.request('screen')}catch(e){}}
@@ -654,7 +684,7 @@ $('shareB').onclick=openShare;$('waitBtn').onclick=()=>{if(!ended)return openSha
 $$('[data-mode]').forEach(b=>b.onclick=()=>pickScreen(b.dataset.mode));$('pickFile').onclick=()=>{if(taken())return warn('shareWarn','Şu an '+nameOf(presenter)+' paylaşıyor. Önce onun durdurması gerekiyor.');$('file').click()};
 $('file').onchange=e=>{if(e.target.files[0])pickFile(e.target.files[0]);e.target.value=''};
 $('pickSub').onclick=()=>$('subFile').click();$('subFile').onchange=e=>{if(e.target.files[0])loadSub(e.target.files[0]);e.target.value=''};$('subM').onclick=()=>shift(-.5);$('subP').onclick=()=>shift(.5);
-$('quality').onchange=()=>{store.set('quality',$('quality').value);links.forEach(quality)};
+$('quality').onchange=()=>{store.set('quality2',$('quality').value);links.forEach(quality)};
 $$('.micB').forEach(b=>b.onclick=()=>{poke();toggleDev('mic',!me.mic)});$('camB').onclick=()=>toggleDev('cam',!me.cam);
 $('micSel').onchange=()=>{if(me.mic)toggleDev('mic',true)};$('camSel').onchange=()=>{if(me.cam)toggleDev('cam',true)};
 $('drawB').onclick=()=>{drawing=!drawing;$('stage').classList.toggle('draw',drawing);renderDock();poke()};
